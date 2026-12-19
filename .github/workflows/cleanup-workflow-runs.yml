@@ -1,0 +1,41 @@
+# Reusable workflow: delete old workflow runs of the caller repository.
+# It keeps the newest `keep` runs of each workflow.
+# The caller job must give `permissions: actions: write`.
+
+name: Cleanup old workflow runs
+
+on:
+  workflow_call:
+    inputs:
+      keep:
+        description: Number of runs to keep for each workflow.
+        type: number
+        default: 10
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete old runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEEP: ${{ inputs.keep }}
+        shell: bash
+        run: |
+          WORKFLOW_IDS=$(gh api "repos/$REPO/actions/workflows" --paginate -q '.workflows[].id')
+
+          for WORKFLOW_ID in $WORKFLOW_IDS; do
+            RUN_IDS=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" --paginate -q '.workflow_runs[].id')
+
+            COUNT=0
+            for RUN_ID in $RUN_IDS; do
+              COUNT=$((COUNT+1))
+              if [ "$COUNT" -gt "$KEEP" ]; then
+                echo "Deleting run $RUN_ID from workflow $WORKFLOW_ID"
+                gh api "repos/$REPO/actions/runs/$RUN_ID" -X DELETE
+              fi
+            done
+          done

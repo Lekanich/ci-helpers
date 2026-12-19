@@ -1,0 +1,25 @@
+# Caller template for a plugin repository: copy to .github/workflows/build.yml.
+name: Build
+
+on:
+  # Pushes to main only. This prevents duplicate checks, for example for Dependabot pull requests.
+  push:
+    branches: [ main ]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: Lekanich/ci-helpers/.github/workflows/intellij-plugin-build.yml@v1
+    # Add inputs only when the plugin needs a value other than the default:
+    # with:
+    #   test-timeout-minutes: 20
+    #   coverage-report: build/reports/kover/report.xml
+    # secrets:
+    #   codecov-token: ${{ secrets.CODECOV_TOKEN }}

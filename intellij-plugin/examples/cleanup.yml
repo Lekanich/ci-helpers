@@ -1,0 +1,13 @@
+# Caller template for a plugin repository: copy to .github/workflows/cleanup.yml.
+name: Cleanup old workflow runs
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 1 * *" # monthly
+
+jobs:
+  cleanup:
+    permissions:
+      actions: write
+    uses: Lekanich/ci-helpers/.github/workflows/cleanup-workflow-runs.yml@v1
