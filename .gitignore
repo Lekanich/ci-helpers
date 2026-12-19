@@ -1,0 +1,120 @@
+# IDE: IntelliJ IDEA
+# Ignore the whole .idea folder and IntelliJ module files.
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.idea_modules/
+
+# IDE: Eclipse
+.classpath
+.project
+.settings/
+bin/
+.metadata
+
+# IDE: VS Code
+.vscode/
+*.code-workspace
+
+# IDE: NetBeans
+nbproject/
+nbactions*.xml
+
+# Build: Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# Build: Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Java compiled and archive files
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
+
+# Kotlin
+.kotlin/
+
+# Secrets and local settings
+token.txt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+local.properties
+secrets.properties
+
+# Logs and temporary files
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*~
+
+# Coverage and test reports
+coverage/
+*.exec
+.coverage
+htmlcov/
+test-results/
+
+# Node (for tooling, if added later)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python (for tooling, if added later)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS files: macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# OS files: Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# OS files: Linux
+.Trash-*
+.nfs*
+
+# Claude Code local settings
+.claude/settings.local.json
+CLAUDE.local.md
