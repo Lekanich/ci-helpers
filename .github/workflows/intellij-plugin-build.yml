@@ -20,6 +20,10 @@ on:
         description: Java distribution for actions/setup-java.
         type: string
         default: zulu
+      test:
+        description: Run the Test job.
+        type: boolean
+        default: true
       check-command:
         description: Gradle arguments for the Test job.
         type: string
@@ -68,6 +72,7 @@ jobs:
 
   test:
     name: Test
+    if: ${{ inputs.test }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.test-timeout-minutes }}
     env:

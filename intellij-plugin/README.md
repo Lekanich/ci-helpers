@@ -31,6 +31,7 @@ The caller keeps these parts:
 |---|---|---|
 | `java-version` | `21` | Java version for Gradle |
 | `java-distribution` | `zulu` | Distribution for `actions/setup-java` |
+| `test` | `true` | Run the Test job |
 | `check-command` | `check --console=plain` | Gradle arguments of the Test job |
 | `test-timeout-minutes` | `30` | Timeout of the Test job |
 | `verify` | `true` | Run the Verify job |
