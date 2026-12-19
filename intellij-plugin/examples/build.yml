@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    uses: Lekanich/ci-helpers/.github/workflows/intellij-plugin-build.yml@v1
+    uses: Lekanich/ci-helpers/.github/workflows/intellij-plugin-build.yml@v1.0.0
     # Add inputs only when the plugin needs a value other than the default:
     # with:
     #   test-timeout-minutes: 20

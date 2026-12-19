@@ -53,13 +53,14 @@ Example: a badge job in the caller can download `kover-report` and `test-results
 
 ## Versions
 
-The plugin repositories use the moving tag `v1`.
+The callers use an exact tag, for example `@v1.0.0`. They do not use a moving tag.
+A change of the shared workflows does not reach a plugin until the plugin changes its tag.
 
-- A change that is compatible with the callers: tag `v1.x.y`, then move `v1` to the same commit.
-- A change that is not compatible (an input is removed or renamed, or a default changes the behavior): tag `v2.0.0` and `v2`.
+- A change that is compatible with the callers: tag `v1.x.y`. Then update the callers to the new tag.
+- A change that is not compatible (an input is removed or renamed, or a default changes the behavior): tag `v2.0.0`.
   Then update the callers.
 
 ```bash
-git tag v1.0.0 && git tag -f v1
-git push origin v1.0.0 && git push -f origin v1
+git tag v1.0.0
+git push origin v1.0.0
 ```
