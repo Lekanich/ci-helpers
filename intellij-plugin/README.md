@@ -87,6 +87,50 @@ The workflow commits to the branch of the run with `GITHUB_TOKEN`. A branch prot
 | `readme` | `README.md` | README with the badges and the table |
 | `history-file` | `docs/coverage-history.md` | File with the full history. The workflow creates it when it is missing |
 
+## Release and Git scripts
+
+The folder `intellij-plugin/scripts/` holds the scripts that run on the local machine.
+Releases are local. No workflow publishes a plugin.
+
+| Script | Use |
+|---|---|
+| `release.sh` | Patch the changelog, commit, tag, push, and run `./gradlew publishPlugin`. |
+| `git-dashboard.sh` | Run the `gitDashboard` Gradle task with `git-statistic.init.gradle`. |
+| `git-status-report.sh` | Run the `gitStatusReport` Gradle task with `git-statistic.init.gradle`. |
+
+Each script works on the Git repository of the current folder.
+
+Each plugin keeps the small stub `.github/scripts/release.sh`.
+The stub downloads `release.sh` from the pinned tag, so a change is made one time here.
+The stub is `templates/release-stub.sh`. Change `CI_HELPERS_TAG` in the stub to update a plugin.
+Set `CI_HELPERS_URL` to test another script, for example a `file://` path.
+
+The release script needs these conditions:
+
+- The branch is `main`, and the worktree is clean.
+- The Gradle property `pluginVersion` is set.
+- The tag `v<pluginVersion>` does not exist locally or on `origin`.
+- The Marketplace token is in the environment variable `INTELLIJ_TOKEN`, or in the file `token.txt`.
+
+The `patchChangelog` step is optional. If it changes nothing, the tag goes on the current commit.
+
+## Shared files
+
+The folder `intellij-plugin/templates/` holds files that must be the same in all plugins:
+
+- `.editorconfig`
+- `.gitignore`
+- `release-stub.sh` (copy it to `.github/scripts/release.sh`)
+
+Copy a changed template into each plugin. Use this command to find the differences:
+
+```bash
+for d in Eye-Health HeadsOrTails MavenPluginSupport RaceInTheEditor advisor; do
+  diff -q ci-helpers/intellij-plugin/templates/.gitignore $d/.gitignore
+  diff -q ci-helpers/intellij-plugin/templates/.editorconfig $d/.editorconfig
+done
+```
+
 ## Environment in the Gradle steps
 
 - `CI=true`
