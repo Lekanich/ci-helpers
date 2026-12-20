@@ -1,0 +1,203 @@
+# Reusable workflow: update the coverage badges and the coverage history in the caller repository.
+#
+# It reads the artifacts `kover-report` and `test-results` of the same run.
+# The workflow intellij-plugin-build.yml uploads them when its inputs `coverage-report` and `upload-test-results` are set.
+# The caller job must wait for the Test job, and must give `permissions: contents: write`.
+# Run the caller job on pushes only. It commits to the branch of the run.
+# Usage and inputs: intellij-plugin/README.md
+
+name: Update README badges
+
+on:
+  workflow_call:
+    inputs:
+      readme:
+        description: README file with the badges and the table `## coverage`.
+        type: string
+        default: README.md
+      history-file:
+        description: File with the full coverage history. The workflow creates it when it is missing.
+        type: string
+        default: docs/coverage-history.md
+
+permissions:
+  contents: write
+
+jobs:
+
+  update-badges:
+    name: Update README badges
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Fetch Sources
+        uses: actions/checkout@v7
+
+      - name: Download Coverage Report
+        uses: actions/download-artifact@v8
+        with:
+          name: kover-report
+          path: ${{ runner.temp }}/coverage-report
+
+      - name: Download Test Results
+        uses: actions/download-artifact@v8
+        with:
+          name: test-results
+          path: ${{ runner.temp }}/test-results
+
+      - name: Install xmllint
+        run: command -v xmllint >/dev/null || { sudo apt-get update && sudo apt-get install -y libxml2-utils; }
+
+      - name: Update badges and coverage tables
+        shell: bash
+        env:
+          README: ${{ inputs.readme }}
+          HISTORY_FILE: ${{ inputs.history-file }}
+          REPORT_DIR: ${{ runner.temp }}/coverage-report
+          RESULTS_DIR: ${{ runner.temp }}/test-results
+        run: |
+          set -euo pipefail
+
+          README="${README:-README.md}"
+          HISTORY="${HISTORY_FILE:-docs/coverage-history.md}"
+          REPORT_DIR="${REPORT_DIR:?REPORT_DIR is not set}"
+          RESULTS_DIR="${RESULTS_DIR:?RESULTS_DIR is not set}"
+
+          HEADER='| date        | lines              | instructions       | classes          | tests |'
+          SEPARATOR='|-------------|--------------------|--------------------|------------------|-------|'
+
+          report=$(find "$REPORT_DIR" -name '*.xml' | head -n 1)
+          if [ -z "$report" ]; then
+            echo "No coverage report in $REPORT_DIR" >&2
+            exit 1
+          fi
+
+          # Read one counter of the coverage report (Kover and JaCoCo use the same XML format)
+          counter() {
+            local value
+            value=$(xmllint --xpath "string(/report/counter[@type='$1']/@$2)" "$report")
+            if [ -z "$value" ]; then
+              echo "No $1 $2 counter in $report" >&2
+              exit 1
+            fi
+            echo "$value"
+          }
+
+          line_covered=$(counter LINE covered)
+          line_missed=$(counter LINE missed)
+          instruction_covered=$(counter INSTRUCTION covered)
+          instruction_missed=$(counter INSTRUCTION missed)
+          class_covered=$(counter CLASS covered)
+          class_missed=$(counter CLASS missed)
+
+          # Count executed tests (tests - skipped) from the JUnit XML results of all Gradle test tasks
+          tests_executed=0
+          found=0
+          while IFS= read -r file; do
+            found=1
+            tests=$(xmllint --xpath "string(/testsuite/@tests)" "$file")
+            skipped=$(xmllint --xpath "string(/testsuite/@skipped)" "$file")
+            tests_executed=$((tests_executed + ${tests:-0} - ${skipped:-0}))
+          done < <(find "$RESULTS_DIR" -name 'TEST-*.xml')
+          if [ "$found" = 0 ]; then
+            echo "No test result files in $RESULTS_DIR" >&2
+            exit 1
+          fi
+
+          line_total=$((line_covered + line_missed))
+          instruction_total=$((instruction_covered + instruction_missed))
+          class_total=$((class_covered + class_missed))
+
+          percentage() {
+            awk -v covered="$1" -v total="$2" 'BEGIN { if (total == 0) printf "0.00"; else printf "%.2f", covered / total * 100 }'
+          }
+          color() {
+            awk -v value="$1" 'BEGIN { if (value >= 80) print "brightgreen"; else if (value >= 60) print "yellow"; else print "red" }'
+          }
+
+          line_percentage=$(percentage "$line_covered" "$line_total")
+          instruction_percentage=$(percentage "$instruction_covered" "$instruction_total")
+          class_percentage=$(percentage "$class_covered" "$class_total")
+          echo "Line percentage: $line_percentage ($line_covered / $line_total)"
+          echo "Instruction percentage: $instruction_percentage ($instruction_covered / $instruction_total)"
+          echo "Class percentage: $class_percentage ($class_covered / $class_total)"
+          echo "Tests executed: $tests_executed"
+
+          # Add the two badges when the README has none. Put them after a first heading, or at the top.
+          if ! grep -q 'img.shields.io/badge/lines-' "$README"; then
+            badges='![Lines Coverage](https://img.shields.io/badge/lines-0.00%25-red)
+          ![Instructions Coverage](https://img.shields.io/badge/instructions-0.00%25-red)'
+            if head -n 1 "$README" | grep -q '^#'; then
+              { head -n 1 "$README"; echo; echo "$badges"; echo; tail -n +2 "$README"; } > "$README.new"
+            else
+              { echo "$badges"; echo; cat "$README"; } > "$README.new"
+            fi
+            mv "$README.new" "$README"
+          fi
+
+          # Update the badge URLs (the classes badge is optional)
+          set_badge() {
+            sed -E -i.bak "s#(badge/$1-)[0-9.]+%25-[a-z]+#\1$2%25-$(color "$2")#g" "$README"
+            rm -f "$README.bak"
+          }
+          set_badge lines "$line_percentage"
+          set_badge instructions "$instruction_percentage"
+          set_badge classes "$class_percentage"
+
+          # Make sure that the coverage table and the history file exist
+          if ! grep -qx '## coverage' "$README"; then
+            if [ -n "$(tail -c 1 "$README")" ]; then echo >> "$README"; fi
+            printf '\n## coverage\n%s\n%s\n' "$HEADER" "$SEPARATOR" >> "$README"
+          fi
+          if [ ! -f "$HISTORY" ]; then
+            mkdir -p "$(dirname "$HISTORY")"
+            printf '# Coverage History\n\nThis file keeps the full coverage snapshot history, including duplicate same-day measurements.\n\n%s\n%s\n' "$HEADER" "$SEPARATOR" > "$HISTORY"
+          fi
+
+          # Compare with the newest row of the README table: instructions and tests
+          current=$(awk -F'|' '
+            /^## coverage$/ { in_section = 1; next }
+            in_section && /^\| [0-9]/ {
+              gsub(/^ +| +$/, "", $4); gsub(/^ +| +$/, "", $6)
+              if (match($4, /\([0-9]+\/[0-9]+\)/)) print substr($4, RSTART + 1, RLENGTH - 2) "@" $6
+              else print "@" $6
+              exit
+            }' "$README")
+          new="$instruction_covered/$instruction_total@$tests_executed"
+          echo "Last results: ${current:-none}"
+          echo "Current results: $new"
+
+          if [ "$current" = "$new" ]; then
+            echo "No change in the results. The files stay the same."
+            exit 0
+          fi
+
+          echo "Updating the coverage table and the history..."
+          row="| $(date '+%d.%b.%Y') | $line_percentage% ($line_covered/$line_total) | $instruction_percentage% ($instruction_covered/$instruction_total) | $class_percentage% ($class_covered/$class_total) | $tests_executed |"
+
+          # Insert the newest row after the first table separator that follows the start line
+          insert_row() {
+            awk -v separator="$SEPARATOR" -v row="$row" -v start="$2" '
+              BEGIN { active = (start == "") }
+              start != "" && $0 == start { active = 1 }
+              { print }
+              active && !done && $0 == separator { print row; done = 1 }
+            ' "$1" > "$1.new"
+            mv "$1.new" "$1"
+          }
+          insert_row "$README" '## coverage'
+          insert_row "$HISTORY" ''
+
+      - name: Commit and push
+        shell: bash
+        env:
+          README: ${{ inputs.readme }}
+          HISTORY_FILE: ${{ inputs.history-file }}
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add "$README" "$HISTORY_FILE"
+          git diff --staged --quiet || git commit -m "chore: Update coverage badges and stats [skip ci]"
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

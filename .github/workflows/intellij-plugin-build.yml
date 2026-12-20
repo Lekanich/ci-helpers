@@ -53,13 +53,17 @@ on:
       coverage-report:
         description: >-
           Path of a coverage XML report (for example build/reports/kover/report.xml).
-          When set, the Test job uploads it to Codecov and, on push, as the artifact `kover-report`.
+          When set, the Test job uploads it to Codecov (when `codecov` is true) and, on push, as the artifact `kover-report`.
         type: string
         default: ''
       upload-test-results:
         description: On push, upload the JUnit XML results as the artifact `test-results`.
         type: boolean
         default: false
+      codecov:
+        description: Upload the coverage report to Codecov. The workflow uses this input only when coverage-report is set.
+        type: boolean
+        default: true
     secrets:
       codecov-token:
         description: Codecov token. Necessary only when coverage-report is set.
@@ -108,7 +112,7 @@ jobs:
           path: ${{ github.workspace }}/build/reports
 
       - name: Upload Code Coverage Report
-        if: ${{ inputs.coverage-report != '' }}
+        if: ${{ inputs.coverage-report != '' && inputs.codecov }}
         uses: codecov/codecov-action@v7
         with:
           files: ${{ github.workspace }}/${{ inputs.coverage-report }}

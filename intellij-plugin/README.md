@@ -11,6 +11,7 @@ This folder keeps the documentation and the caller templates.
 | Workflow | Purpose |
 |---|---|
 | `.github/workflows/intellij-plugin-build.yml` | `./gradlew check` and `./gradlew verifyPlugin` in two parallel jobs |
+| `.github/workflows/intellij-plugin-update-badges.yml` | Updates the coverage badges, the coverage table in the README, and the coverage history file |
 | `.github/workflows/cleanup-workflow-runs.yml` | Deletes old workflow runs. It is general and not specific to plugins |
 
 ## Use in a plugin repository
@@ -18,6 +19,8 @@ This folder keeps the documentation and the caller templates.
 1. Copy `examples/build.yml` to `.github/workflows/build.yml`.
 2. Copy `examples/cleanup.yml` to `.github/workflows/cleanup.yml`.
 3. Add `with:` inputs only for values that are different from the defaults.
+
+For coverage badges, copy `examples/build-with-badges.yml` instead of `examples/build.yml`. Read "Coverage badges and history".
 
 The caller keeps these parts:
 
@@ -40,11 +43,49 @@ The caller keeps these parts:
 | `free-disk-space` | `true` | Delete .NET and Haskell (about 10 GB) before the Verify job |
 | `coverage-report` | empty | Coverage XML path. When set: upload to Codecov, and on push the artifact `kover-report` |
 | `upload-test-results` | `false` | On push, upload JUnit XML as the artifact `test-results` |
+| `codecov` | `true` | Upload the coverage report to Codecov. Used only when `coverage-report` is set |
 
 Secret: `codecov-token`. It is necessary only when `coverage-report` is set.
 
 Artifacts that the workflow uploads are available to the other jobs of the caller run.
 Example: a badge job in the caller can download `kover-report` and `test-results`.
+
+## Coverage badges and history
+
+The workflow `intellij-plugin-update-badges.yml` keeps three things current after each push to the main branch:
+
+- Two badges in the README (`lines` and `instructions`). The workflow adds them when they are missing.
+  It puts them after the first heading, or at the top. Keep them outside the `<!-- Plugin description -->` block.
+- The table `## coverage` in the README, with one new row for each new result.
+- The history file, with every row. The default is `docs/coverage-history.md`.
+
+The workflow does not add a row when the instruction counters and the test count are the same as in the newest row.
+
+Use it like this:
+
+1. In the plugin, make `./gradlew check` write an XML coverage report. Use Kover or JaCoCo. The workflow reads both formats.
+   - Kotlin plugin: apply Kover, and set `kover { reports { total { xml { onCheck = true } } } }`.
+     The report is `build/reports/kover/report.xml`. Kover works only with the Kotlin Gradle plugin.
+     A plugin with Java sources only gets an empty report.
+   - Java plugin: apply JaCoCo. Set `xml.required = true` on `jacocoTestReport`, and make `check` depend on it.
+     The report is `build/reports/jacoco/test/jacocoTestReport.xml`. The IntelliJ Platform needs three more settings,
+     or the report shows wrong coverage:
+     - On the `test` task, set `isIncludeNoLocationClasses = true` in `JacocoTaskExtension`.
+       The IDE class loader loads the classes without a code source location, and JaCoCo skips them by default.
+     - On the `test` task, set `excludes = listOf("jdk.internal.*")` in `JacocoTaskExtension`.
+     - On `jacocoTestReport`, set `classDirectories` to `build/instrumented/instrumentCode`.
+       The tests load the instrumented classes, and JaCoCo matches classes by their bytes.
+2. Call the build workflow in two jobs, `test` and `verify`, so that the badge job does not wait for Verify.
+   The `test` job sets `coverage-report` and `upload-test-results: true`. Set `codecov: false` when the plugin has no Codecov token.
+3. Add the job `update-badges`. It needs `test`, runs on pushes only, and gives `permissions: contents: write`.
+   See `examples/build-with-badges.yml`.
+
+The workflow commits to the branch of the run with `GITHUB_TOKEN`. A branch protection rule that blocks this push stops the job.
+
+| Input | Default | Description |
+|---|---|---|
+| `readme` | `README.md` | README with the badges and the table |
+| `history-file` | `docs/coverage-history.md` | File with the full history. The workflow creates it when it is missing |
 
 ## Environment in the Gradle steps
 
