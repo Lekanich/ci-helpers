@@ -51,7 +51,7 @@ Secret: `codecov-token`. It is necessary only when `coverage-report` is set.
 | `java-distribution` | `zulu` | Distribution for `actions/setup-java` |
 | `command` | `verifyPlugin` | Gradle arguments |
 | `timeout-minutes` | `30` | Timeout of the job |
-| `free-disk-space` | `true` | Delete .NET and Haskell (about 10 GB) before the job |
+| `free-disk-space` | `true` | Delete .NET, Haskell, Android, and Docker images (about 30 GB) before the job |
 
 Artifacts that the workflow uploads are available to the other jobs of the caller run.
 Example: a badge job in the caller can download `kover-report` and `test-results`.

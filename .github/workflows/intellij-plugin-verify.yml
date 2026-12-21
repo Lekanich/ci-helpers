@@ -29,7 +29,7 @@ on:
         default: 30
       free-disk-space:
         description: >-
-          Delete preinstalled .NET and Haskell (about 10 GB) before the job.
+          Delete preinstalled .NET, Haskell, Android, and Docker images (about 30 GB) before the job.
           The verifier extracts IDEs of several GB.
         type: boolean
         default: true
@@ -52,8 +52,8 @@ jobs:
         if: ${{ inputs.free-disk-space }}
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
         with:
-          android: false
-          docker-images: false
+          # The action deletes .NET, Haskell, Android, Docker images, and swap. This is about 30 GB.
+          # The Plugin Verifier extracts IDEs of several GB, and ProGuard builds need more space.
           large-packages: false
 
       - name: Fetch Sources
