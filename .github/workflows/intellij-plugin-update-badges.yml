@@ -1,7 +1,7 @@
 # Reusable workflow: update the coverage badges and the coverage history in the caller repository.
 #
 # It reads the artifacts `kover-report` and `test-results` of the same run.
-# The workflow intellij-plugin-build.yml uploads them when its inputs `coverage-report` and `upload-test-results` are set.
+# The workflow intellij-plugin-test.yml uploads them when its inputs `coverage-report` and `upload-test-results` are set.
 # The caller job must wait for the Test job, and must give `permissions: contents: write`.
 # Run the caller job on pushes only. It commits to the branch of the run.
 # Usage and inputs: intellij-plugin/README.md

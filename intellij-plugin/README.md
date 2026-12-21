@@ -10,7 +10,8 @@ This folder keeps the documentation and the caller templates.
 
 | Workflow | Purpose |
 |---|---|
-| `.github/workflows/intellij-plugin-build.yml` | `./gradlew check` and `./gradlew verifyPlugin` in two parallel jobs |
+| `.github/workflows/intellij-plugin-test.yml` | `./gradlew check`. It can upload the coverage report |
+| `.github/workflows/intellij-plugin-verify.yml` | `./gradlew verifyPlugin` |
 | `.github/workflows/intellij-plugin-update-badges.yml` | Updates the coverage badges, the coverage table in the README, and the coverage history file |
 | `.github/workflows/cleanup-workflow-runs.yml` | Deletes old workflow runs. It is general and not specific to plugins |
 
@@ -28,24 +29,29 @@ The caller keeps these parts:
 - `concurrency:`.
 - Jobs that only one plugin has, for example a README badge job or Docker tests.
 
-## Inputs of `intellij-plugin-build.yml`
+## Inputs of `intellij-plugin-test.yml`
 
 | Input | Default | Description |
 |---|---|---|
 | `java-version` | `21` | Java version for Gradle |
 | `java-distribution` | `zulu` | Distribution for `actions/setup-java` |
-| `test` | `true` | Run the Test job |
-| `check-command` | `check --console=plain` | Gradle arguments of the Test job |
-| `test-timeout-minutes` | `30` | Timeout of the Test job |
-| `verify` | `true` | Run the Verify job |
-| `verify-command` | `verifyPlugin` | Gradle arguments of the Verify job |
-| `verify-timeout-minutes` | `30` | Timeout of the Verify job |
-| `free-disk-space` | `true` | Delete .NET and Haskell (about 10 GB) before the Verify job |
+| `command` | `check --console=plain` | Gradle arguments |
+| `timeout-minutes` | `30` | Timeout of the job |
 | `coverage-report` | empty | Coverage XML path. When set: upload to Codecov, and on push the artifact `kover-report` |
 | `upload-test-results` | `false` | On push, upload JUnit XML as the artifact `test-results` |
 | `codecov` | `true` | Upload the coverage report to Codecov. Used only when `coverage-report` is set |
 
 Secret: `codecov-token`. It is necessary only when `coverage-report` is set.
+
+## Inputs of `intellij-plugin-verify.yml`
+
+| Input | Default | Description |
+|---|---|---|
+| `java-version` | `21` | Java version for Gradle |
+| `java-distribution` | `zulu` | Distribution for `actions/setup-java` |
+| `command` | `verifyPlugin` | Gradle arguments |
+| `timeout-minutes` | `30` | Timeout of the job |
+| `free-disk-space` | `true` | Delete .NET and Haskell (about 10 GB) before the job |
 
 Artifacts that the workflow uploads are available to the other jobs of the caller run.
 Example: a badge job in the caller can download `kover-report` and `test-results`.
@@ -75,7 +81,8 @@ Use it like this:
      - On the `test` task, set `excludes = listOf("jdk.internal.*")` in `JacocoTaskExtension`.
      - On `jacocoTestReport`, set `classDirectories` to `build/instrumented/instrumentCode`.
        The tests load the instrumented classes, and JaCoCo matches classes by their bytes.
-2. Call the build workflow in two jobs, `test` and `verify`, so that the badge job does not wait for Verify.
+2. In the caller, call the test workflow in a job `test`. Call the verify workflow in a job `verify`.
+   The badge job then does not wait for Verify.
    The `test` job sets `coverage-report` and `upload-test-results: true`. Set `codecov: false` when the plugin has no Codecov token.
 3. Add the job `update-badges`. It needs `test`, runs on pushes only, and gives `permissions: contents: write`.
    See `examples/build-with-badges.yml`.

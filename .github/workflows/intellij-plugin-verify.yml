@@ -1,0 +1,86 @@
+# Reusable workflow: verify an IntelliJ Platform plugin.
+#
+# It runs `./gradlew verifyPlugin` (plugin structure and IntelliJ Plugin Verifier).
+# The tests are in intellij-plugin-test.yml.
+#
+# The caller keeps the triggers (`on:`, `paths:`), `concurrency:`, and the jobs that only one plugin has.
+# Usage and inputs: intellij-plugin/README.md
+
+name: IntelliJ plugin verify
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        description: Java version for Gradle.
+        type: string
+        default: '21'
+      java-distribution:
+        description: Java distribution for actions/setup-java.
+        type: string
+        default: zulu
+      command:
+        description: Gradle arguments.
+        type: string
+        default: verifyPlugin
+      timeout-minutes:
+        description: Timeout of the job.
+        type: number
+        default: 30
+      free-disk-space:
+        description: >-
+          Delete preinstalled .NET and Haskell (about 10 GB) before the job.
+          The verifier extracts IDEs of several GB.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  verify:
+    name: Verify plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    env:
+      CI: true
+    steps:
+
+      # Pinned to the commit of v2.0.0: a tag can move to other code, and this action runs with sudo.
+      - name: Maximize Build Space
+        if: ${{ inputs.free-disk-space }}
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          android: false
+          docker-images: false
+          large-packages: false
+
+      - name: Fetch Sources
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      # Read only: the verifier IDEs (several GB) would fill the Gradle cache.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Run Plugin Verification tasks
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./gradlew ${{ inputs.command }}
+
+      - name: Collect Plugin Verifier Result
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pluginVerifier-result
+          path: ${{ github.workspace }}/build/reports/pluginVerifier
